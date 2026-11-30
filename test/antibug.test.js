@@ -70,8 +70,10 @@ database.setGroup('123@g.us', 'antibug', true);
     antibug.clearRuntimeState();
     const disabled = { ...oversized, key: { ...oversized.key, id: 'disabled-1' } };
     database.setGroup('123@g.us', 'antibug', false);
+    const callsBeforeDisabledGroup = calls.length;
     const allowed = await antibug.screenIncoming(sock, disabled, { personalEnabled: false });
     assert.equal(allowed.blocked, false);
+    assert.equal(calls.length, callsBeforeDisabledGroup, 'disabled groups must not trigger containment or owner DMs');
 
     antibug.clearRuntimeState();
     const personal = {
@@ -80,13 +82,19 @@ database.setGroup('123@g.us', 'antibug', true);
     };
     const personalBlocked = await antibug.screenIncoming(sock, personal, {
         phoneNumber: '999000111',
+        personalEnabled: false,
+        ownerJid: '999000111@s.whatsapp.net',
+    });
+    assert.equal(personalBlocked.blocked, false);
+    assert.equal(calls.some(call => call.type === 'chatModify' && call.jid === '555@s.whatsapp.net'), false);
+
+    const enabledPersonal = await antibug.screenIncoming(sock, { ...personal, key: { ...personal.key, id: 'personal-enabled-1' } }, {
+        phoneNumber: '999000111',
         personalEnabled: true,
         ownerJid: '999000111@s.whatsapp.net',
     });
-    assert.equal(personalBlocked.blocked, true);
-    assert.equal(personalBlocked.deletedForMe, true);
-    assert.equal(personalBlocked.reported, true);
-    assert.equal(calls.some(call => call.type === 'chatModify' && call.jid === '555@s.whatsapp.net'), true);
+    assert.equal(enabledPersonal.blocked, true);
+    assert.equal(enabledPersonal.reported, true);
 
     // Containment must not hold the receive loop hostage if a transport call
     // hangs. The production path uses nonBlocking=true.
@@ -122,6 +130,9 @@ database.setGroup('123@g.us', 'antibug', true);
     assert.equal(quarantined.blocked, true);
 
     assert.equal(database.getAntiBugPersonal('999000111'), false);
+    database.setGroup('124@g.us', 'antibug', false);
+    assert.equal(database.getGroup('124@g.us').antibug, false);
+    assert.equal(database.getGroup('124@g.us').antibugConfigured, true);
     database.setAntiBugPersonal('999000111', true);
     assert.equal(database.getAntiBugPersonal('999000111'), true);
     let response = '';

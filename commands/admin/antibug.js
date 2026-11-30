@@ -48,7 +48,7 @@ module.exports = {
         if (action === 'status') {
             return reply(
                 `🛡️ *Group AntiBug Status*\n\n` +
-                `Protection: ${group.antibug !== false ? '✅ ON' : '❌ OFF'}\n` +
+                `Protection: ${group.antibug === true && group.antibugConfigured === true ? '✅ ON' : '❌ OFF'}\n` +
                 `Scope: malformed message structures and rapid message floods\n` +
                 `Group action: remove suspicious messages from the bot view only\n` +
                 `Limits: ${limits.MAX_DEPTH} nesting levels, ${limits.MAX_STRING_BYTES / 1024}KB strings, ${limits.RATE_LIMIT} messages/${limits.RATE_WINDOW_MS / 1000}s per sender\n\n` +

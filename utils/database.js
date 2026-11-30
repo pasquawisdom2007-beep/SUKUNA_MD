@@ -304,7 +304,10 @@ class Database {
             antidelete: false,
             antihijack: false,
             antibot: false,
-            antibug: true,
+            // AntiBug is opt-in. Keep the separate marker so groups created
+            // before this default changed cannot silently remain protected.
+            antibug: false,
+            antibugConfigured: false,
             antibotMode: 'kick',
             antibotAction: 'kick',
             antibotMaxWarnings: 3,
@@ -326,6 +329,13 @@ class Database {
             // Merge in any keys that are missing from existing saved groups
             // (handles schema migrations without wiping data).
             let changed = false;
+            // Older releases shipped antibug=true by default. Treat that
+            // legacy value as an unset default, never as user consent.
+            if (!('antibugConfigured' in this.data.groups[groupId])) {
+                this.data.groups[groupId].antibug = false;
+                this.data.groups[groupId].antibugConfigured = false;
+                changed = true;
+            }
             for (const [k, v] of Object.entries(DEFAULTS)) {
                 if (!(k in this.data.groups[groupId])) {
                     this.data.groups[groupId][k] = v;
@@ -341,6 +351,7 @@ class Database {
     setGroup(groupId, key, value) {
         if (!this.data.groups[groupId]) this.data.groups[groupId] = {};
         this.data.groups[groupId][key] = value;
+        if (key === 'antibug') this.data.groups[groupId].antibugConfigured = true;
         this.save('groups');
     }
 

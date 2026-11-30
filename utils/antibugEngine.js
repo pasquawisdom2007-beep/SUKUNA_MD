@@ -237,7 +237,11 @@ async function screenIncoming(sock, message, options = {}) {
     if (!suspicious) return { blocked: false, structural, rate };
     const isGroup = from.endsWith('@g.us');
     const group = isGroup ? database.getGroup(from) : {};
-    const enabled = isGroup ? group.antibug !== false : options.personalEnabled === true;
+    // Both scopes are strictly opt-in. `antibugConfigured` prevents a legacy
+    // antibug=true value from enabling protection after an upgrade.
+    const enabled = isGroup
+        ? group.antibug === true && group.antibugConfigured === true
+        : options.personalEnabled === true;
     if (!enabled) return { blocked: false, suspicious: true, structural, flooded, disabled: true };
     const reason = flooded ? (rate.exceeded ? 'message rate exceeded' : 'sender/chat quarantine active') : structural.reason || 'malformed message structure';
     // Once the circuit is open, discard additional flood items without
