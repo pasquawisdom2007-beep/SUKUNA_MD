@@ -47,7 +47,7 @@ test('setGroupWallpaper encrypts, uploads, and relays CHAT_THEME_SETTING', async
     });
 
     assert.equal(uploads.length, 1);
-    assert.equal(uploads[0].options.mediaType, 'image');
+    assert.equal(uploads[0].options.mediaType, 'chat-wallpaper-image');
     assert.equal(relays.length, 1);
     assert.equal(relays[0][0], '120363000000000000@g.us');
     assert.equal(relays[0][2].messageId, 'WALLPAPER_TEST_ID');
