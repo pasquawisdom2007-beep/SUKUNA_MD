@@ -11,6 +11,11 @@ const {
 } = require('@pasqua-dev/baileys');
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+// Pasqua Baileys 2.0.0 does not register a chat-wallpaper-image entry in its
+// media HKDF/path maps. WhatsApp accepts the encrypted bytes as a normal image
+// upload for this protocol message, while the protocol envelope identifies the
+// result as a custom chat wallpaper.
+const WALLPAPER_MEDIA_TYPE = 'image';
 
 // These are existing SUKUNA image assets exposed as stable, named presets.
 // The mapping is intentionally local so a preset never depends on a third-party URL.
@@ -119,14 +124,14 @@ async function setGroupWallpaper(sock, jid, image, options = {}) {
 
     const { mediaKey, encFilePath, fileSha256, fileEncSha256 } = await encryptedStream(
         buffer,
-        'chat-wallpaper-image',
+        WALLPAPER_MEDIA_TYPE,
         { logger: sock.logger },
     );
 
     let directPath;
     try {
         const uploaded = await sock.waUploadToServer(encFilePath, {
-            mediaType: 'chat-wallpaper-image',
+            mediaType: WALLPAPER_MEDIA_TYPE,
             fileEncSha256B64: fileEncSha256.toString('base64'),
             timeoutMs: options.mediaUploadTimeoutMs,
         });
