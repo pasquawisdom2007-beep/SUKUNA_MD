@@ -2,7 +2,8 @@
  * Antiviewonce — Auto-reveals every view-once photo/video/audio sent in the group.
  *
  * Robust extractor mirrors commands/fun/vv.js behaviour (v1, v2, v2Extension).
- * Toggle: .antiviewonce
+ * Canonical toggle: .auto vv on|off
+ * Legacy compatibility: .antiviewonce on|off
  * Admin only.
  */
 'use strict';
@@ -11,10 +12,10 @@ const database = require('../../utils/database');
 
 module.exports = {
     name: 'antiviewonce',
-    aliases: ['antivv', 'autovv', 'avv'],
+    aliases: ['antivv', 'avv'],
     description: 'Recover new view-once media from groups into the paired bot account\'s private chat',
     category: 'moderation',
-    usage: '.antiviewonce [on|off]',
+    usage: '.auto vv on | .auto vv off',
 
     async execute({ from, isGroup, isAdmin, isOwner, reply, args = [] }) {
         if (!isGroup)             return reply('👥 This command can only be used in groups!');
