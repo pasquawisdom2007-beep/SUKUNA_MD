@@ -1,148 +1,80 @@
-/**
- * .wallpaper <prompt> — sends 3 wallpapers matching the prompt
- *
- * Example: .wallpaper cars
- * Example: .wallpaper blonde girl, anime, city, dark vibe
- *
- * Provider: https://prexzyapis.com/search/wallpaper?query=&page=
- * (exact endpoint as given). The real response shape couldn't be
- * confirmed live (test request 400'd with no visible body from this
- * environment), so results are parsed defensively via
- * utils/prexzyShape.js rather than assuming one exact field layout.
- *
- * Since it's a search endpoint, results are pulled from page 1 and, if
- * fewer than 3 unique images come back, page 2 is tried as well —
- * staying entirely on this API rather than swapping providers, per
- * instruction. A Pollinations fallback only kicks in if the endpoint
- * returns nothing at all across both pages.
- */
 'use strict';
-const axios = require('axios');
-const { extractImageUrls } = require('../../utils/prexzyShape');
 
-const WANTED = 3;
+const {
+    imageNode,
+    presetNames,
+    presetPath,
+    setGroupWallpaper,
+} = require('../../utils/groupWallpaper');
 
-async function searchWallpapers(query, page) {
-    try {
-        const params = { query };
-        if (page) params.page = page;
-
-        const { data } = await axios.get('https://prexzyapis.com/search/wallpaper', {
-            params,
-            timeout: 30000,
-            validateStatus: () => true,
-        });
-        if (!data) return [];
-        return extractImageUrls(data, WANTED * 2);
-    } catch (e) {
-        console.error('[wallpaper] prexzyvilla search failed:', e.message);
-        return [];
+function unwrap(message) {
+    let current = message;
+    for (let i = 0; i < 8 && current; i += 1) {
+        const next = current.ephemeralMessage?.message
+            || current.viewOnceMessage?.message
+            || current.viewOnceMessageV2?.message
+            || current.viewOnceMessageV2Extension?.message
+            || current.documentWithCaptionMessage?.message;
+        if (!next) break;
+        current = next;
     }
+    return current;
 }
 
-async function downloadImage(url) {
-    try {
-        const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 45000 });
-        const buf = Buffer.from(res.data);
-        if (!buf || buf.length < 1024) return null;
-        return buf;
-    } catch (e) {
-        console.error('[wallpaper] download failed:', e.message);
-        return null;
-    }
-}
-
-// Last-resort fallback only if the endpoint returns nothing across two pages.
-async function pollinationsFallback(query, idx) {
-    try {
-        const prompt = `${query}, wallpaper, high detail, 4k`;
-        const res = await axios.get(
-            'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt),
-            {
-                params: {
-                    model: 'flux',
-                    width: 1080,
-                    height: 1920,
-                    nologo: true,
-                    enhance: true,
-                    seed: Math.floor(Math.random() * 999999) + idx,
-                },
-                responseType: 'arraybuffer',
-                timeout: 90000,
-                headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' },
-            }
-        );
-        if (res.data && res.data.byteLength > 1024) return Buffer.from(res.data);
-        return null;
-    } catch (e) {
-        console.error('[wallpaper] Pollinations fallback failed:', e.message);
-        return null;
-    }
+function quotedImageMessage(msg) {
+    const contextInfo = Object.values(unwrap(msg?.message) || {})
+        .find((value) => value?.contextInfo)?.contextInfo;
+    const quoted = contextInfo?.quotedMessage;
+    return quoted ? imageNode(quoted)?.node || null : null;
 }
 
 module.exports = {
     name: 'wallpaper',
-    aliases: ['wp', 'wallpapers'],
-    description: 'Get 3 wallpapers matching a search prompt',
+    aliases: ['setwallpaper', 'wp', 'setwp'],
+    description: 'Change this group\'s wallpaper for everyone (no admin required)',
     category: 'media',
-    usage: '.wallpaper <prompt>',
+    groupOnly: true,
+    usage: '.wallpaper <preset|image-url> or reply to an image with .wallpaper',
 
-    async execute({ sock, msg, from, reply, args }) {
-        const query = (args || []).join(' ').trim();
-        if (!query) {
+    async execute({ sock, msg, from, reply, args = [], quoted }) {
+        const input = args.join(' ').trim();
+        if (['list', 'presets', 'help'].includes(input.toLowerCase())) {
             return reply(
-                `🖼️ *Wallpaper Search*\n\n` +
-                `Usage: .wallpaper <prompt>\n` +
-                `Example: .wallpaper cars\n` +
-                `Example: .wallpaper blonde girl, anime, city, dark vibe`
+                '🖼️ *Group Wallpaper*\n\n'
+                + 'Reply to a photo and send `.wallpaper`, or use a direct image URL.\n'
+                + `Bundled presets: ${presetNames().join(', ')}\n\n`
+                + 'Examples:\n'
+                + '• `.wallpaper neon`\n'
+                + '• `.wallpaper https://example.com/image.jpg`\n'
+                + '• Reply to a photo with `.wallpaper`',
             );
+        }
+
+        let source;
+        if (input) {
+            const preset = presetPath(input);
+            source = preset || input;
+        } else {
+            const quotedNode = quoted?.message ? imageNode(quoted.message)?.node : quotedImageMessage(msg);
+            const currentNode = imageNode(msg?.message)?.node;
+            source = quotedNode || currentNode;
+        }
+
+        if (!source) {
+            return reply('🖼️ Send an image URL, use a preset such as `.wallpaper neon`, or reply to a photo with `.wallpaper`.');
         }
 
         try {
             await sock.sendMessage(from, { react: { text: '🖼️', key: msg.key } }).catch(() => {});
-
-            const seenUrls = new Set();
-            let urls = await searchWallpapers(query, 1);
-            urls.forEach(u => seenUrls.add(u));
-
-            if (seenUrls.size < WANTED) {
-                const page2 = await searchWallpapers(query, 2);
-                for (const u of page2) {
-                    if (!seenUrls.has(u)) seenUrls.add(u);
-                }
-            }
-
-            const pickedUrls = Array.from(seenUrls).slice(0, WANTED);
-            const buffers = [];
-            for (const url of pickedUrls) {
-                const buf = await downloadImage(url);
-                if (buf) buffers.push(buf);
-            }
-
-            // Only fall back if the real endpoint gave us nothing at all.
-            let fallbackIdx = 0;
-            while (buffers.length < WANTED && fallbackIdx < 6) {
-                const buf = await pollinationsFallback(query, fallbackIdx++);
-                if (buf) buffers.push(buf);
-            }
-
-            if (!buffers.length) {
-                await sock.sendMessage(from, { react: { text: '❌', key: msg.key } }).catch(() => {});
-                return reply(`❌ No wallpapers found for *${query}*. Try a different prompt.`);
-            }
-
-            for (let i = 0; i < buffers.length; i++) {
-                await sock.sendMessage(from, {
-                    image: buffers[i],
-                    caption: i === 0 ? `🖼️ *${query}* (${buffers.length} wallpapers)` : undefined,
-                }, { quoted: msg }).catch(() => {});
-            }
-
+            await setGroupWallpaper(sock, from, source, { dimLevel: 0 });
             await sock.sendMessage(from, { react: { text: '✅', key: msg.key } }).catch(() => {});
-        } catch (err) {
-            console.error('[wallpaper] error:', err.message);
-            try { await sock.sendMessage(from, { react: { text: '❌', key: msg.key } }); } catch {}
-            reply('❌ Wallpaper search failed. Try again later.');
+            return reply('✅ *Group wallpaper updated for everyone.*');
+        } catch (error) {
+            console.error('[wallpaper] failed:', error);
+            await sock.sendMessage(from, { react: { text: '❌', key: msg.key } }).catch(() => {});
+            return reply(`❌ Could not update the group wallpaper: ${error.message || 'unknown error'}`);
         }
     },
 };
+
+module.exports._private = { quotedImageMessage, unwrap };
