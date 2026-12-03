@@ -14,7 +14,10 @@ const { relaySoundSticker } = require('../../utils/soundSticker');
 
 const DOWNLOAD_TIMEOUT_MS = 45_000;
 const AUDIO_TIMEOUT_MS = 90_000;
-const MAX_STICKER_SECONDS = 6;
+// WhatsApp's animated sound-sticker format is designed for a maximum of
+// roughly five seconds of attached audio. Keep the audio limit independent
+// from the existing six-second animated WebP conversion helper.
+const MAX_STICKER_SECONDS = 5;
 const STICKER_FFMPEG = process.env.FFMPEG_PATH
     || (fs.existsSync('/usr/bin/ffmpeg') ? '/usr/bin/ffmpeg' : FFMPEG);
 
@@ -94,14 +97,16 @@ function extractOriginalAudio(inputBuffer, workDir) {
             '-hide_banner', '-loglevel', 'error', '-y',
             '-i', inputPath,
             '-map', '0:a:0',
-            '-vn',
+            '-vn', '-sn', '-dn',
+            '-map_metadata', '-1',
             '-t', String(MAX_STICKER_SECONDS),
             '-c:a', 'libopus',
-            '-b:a', '96k',
+            '-b:a', '64k',
             '-vbr', 'on',
             '-compression_level', '10',
             '-ar', '48000',
-            '-ac', '2',
+            '-ac', '1',
+            '-avoid_negative_ts', 'make_zero',
             '-f', 'ogg',
             outputPath,
         ]);
