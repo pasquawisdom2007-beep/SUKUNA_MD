@@ -312,6 +312,7 @@ class Database {
             antibotAction: 'kick',
             antibotMaxWarnings: 3,
             antisticker: false,
+            antigroupstatus: false,
             antiviewonce: false,
             antivideo: false,
             antipicture: false,
