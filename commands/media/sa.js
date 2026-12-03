@@ -4,9 +4,13 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
-const { downloadContentFromMessage } = require('@pasqua-dev/baileys');
+const {
+    downloadContentFromMessage,
+    prepareWAMessageMedia,
+} = require('@pasqua-dev/baileys');
 const { videoToWebp } = require('../general/sticker');
 const { FFMPEG } = require('../../utils/mediaCommand');
+const { relaySoundSticker } = require('../../utils/soundSticker');
 
 const DOWNLOAD_TIMEOUT_MS = 45_000;
 const AUDIO_TIMEOUT_MS = 90_000;
@@ -98,6 +102,7 @@ function extractOriginalAudio(inputBuffer, workDir) {
             '-compression_level', '10',
             '-ar', '48000',
             '-ac', '2',
+            '-f', 'ogg',
             outputPath,
         ]);
         const errors = [];
@@ -130,10 +135,33 @@ function extractOriginalAudio(inputBuffer, workDir) {
     });
 }
 
+async function prepareSoundStickerMedia(sock, stickerBuffer, audioBuffer) {
+    if (typeof sock.waUploadToServer !== 'function') {
+        throw new Error('This Baileys socket does not expose waUploadToServer()');
+    }
+
+    const uploadOptions = {
+        upload: sock.waUploadToServer,
+        logger: sock.logger,
+    };
+    const [stickerMedia, audioMedia] = await Promise.all([
+        prepareWAMessageMedia({ sticker: stickerBuffer }, uploadOptions),
+        prepareWAMessageMedia({
+            audio: audioBuffer,
+            mimetype: 'audio/ogg; codecs=opus',
+            ptt: false,
+        }, uploadOptions),
+    ]);
+    if (!stickerMedia?.stickerMessage || !audioMedia?.audioMessage) {
+        throw new Error('Baileys did not prepare the sticker/audio media');
+    }
+    return { stickerMessage: stickerMedia.stickerMessage, audioMessage: audioMedia.audioMessage };
+}
+
 module.exports = {
     name: 'sa',
     aliases: ['stickeraudio', 'soundsticker'],
-    description: 'Convert a video to a native animated sticker with companion original audio',
+    description: 'Convert a video into one native WhatsApp sound sticker',
     usage: 'Reply to a video with .sa',
     category: 'media',
 
@@ -143,37 +171,40 @@ module.exports = {
         if (!videoMessage) {
             return reply(
                 '🔊 *Sticker Audio (.sa)*\n\n' +
-                'Reply to a video with *.sa* to create a native animated sticker and send its original audio separately.\n\n' +
-                `_Native stickers cannot contain an audio track, so the audio is sent immediately after the sticker._`
+                'Reply to a video with *.sa* to create one animated sticker with a tappable audio icon.'
             );
         }
 
-        await reply('⏳ _Creating the native animated sticker and preserving its original audio..._');
+        await reply('⏳ _Creating one sound sticker with the video\'s original audio..._');
         const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sukuna-sa-'));
         try {
             const videoBuffer = await downloadVideo(videoMessage, quotedMessage);
             const [stickerBuffer, audioBuffer] = await Promise.all([
                 videoToWebp(videoBuffer),
-                extractOriginalAudio(videoBuffer, workDir).catch(() => null),
+                extractOriginalAudio(videoBuffer, workDir),
             ]);
+            const { stickerMessage, audioMessage } = await prepareSoundStickerMedia(
+                sock,
+                stickerBuffer,
+                audioBuffer,
+            );
 
-            const stickerSent = await sock.sendMessage(from, { sticker: stickerBuffer }, { quoted: msg });
-            if (audioBuffer) {
-                await sock.sendMessage(
-                    from,
-                    { audio: audioBuffer, mimetype: 'audio/ogg; codecs=opus', ptt: false },
-                    { quoted: stickerSent || msg },
-                );
-            } else {
-                await reply('✅ Sticker created. This video did not contain a usable audio track.');
-            }
+            await relaySoundSticker(sock, from, stickerMessage, audioMessage, {
+                quoted: msg,
+                userJid: sock.user?.id,
+            });
         } catch (error) {
             console.error('[SA] conversion failed:', error);
-            return reply(`❌ Could not create the sticker audio pair: ${error.message || 'conversion failed'}`);
+            return reply(`❌ Could not create the sound sticker: ${error.message || 'conversion failed'}`);
         } finally {
             try { fs.rmSync(workDir, { recursive: true, force: true }); } catch (_) {}
         }
     },
 
-    __test: { findVideo, quotedFromMessage },
+    __test: {
+        findVideo,
+        quotedFromMessage,
+        extractOriginalAudio,
+        prepareSoundStickerMedia,
+    },
 };
