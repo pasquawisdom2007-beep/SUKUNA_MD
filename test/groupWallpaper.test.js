@@ -5,6 +5,7 @@ const test = require('node:test');
 const wallpaper = require('../commands/media/wallpaper');
 const {
     PRESETS,
+    buildWallpaperMessage,
     imageNode,
     presetPath,
     setGroupWallpaper,
@@ -26,6 +27,37 @@ test('bundled wallpaper presets resolve to existing bot assets', () => {
 test('imageNode unwraps a quoted image payload', () => {
     const node = { viewOnceMessage: { message: { imageMessage: { jpegThumbnail: Buffer.from('x') } } } };
     assert.equal(imageNode(node).type, 'image');
+});
+
+test('imageNode unwraps nested ephemeral and document-caption wrappers', () => {
+    const node = {
+        ephemeralMessage: {
+            message: {
+                documentWithCaptionMessage: {
+                    message: { imageMessage: { jpegThumbnail: Buffer.from('x') } },
+                },
+            },
+        },
+    };
+    assert.equal(imageNode(node).type, 'image');
+});
+
+test('buildWallpaperMessage serializes CHAT_THEME_SETTING customImage as field 13', () => {
+    const message = buildWallpaperMessage({
+        directPath: '/mms/image/test',
+        mediaKey: Buffer.alloc(32, 1),
+        fileEncSha256: Buffer.alloc(32, 2),
+        fileSha256: Buffer.alloc(32, 3),
+        settingTimestampMs: 1700000000000,
+        dimLevel: 0,
+    });
+    const encoded = proto.Message.encode(message).finish();
+    const decoded = proto.Message.decode(encoded);
+    const theme = decoded.protocolMessage.chatThemeSetting;
+    assert.equal(decoded.protocolMessage.type, proto.Message.ProtocolMessage.Type.CHAT_THEME_SETTING);
+    assert.equal(theme.customImage.directPath, '/mms/image/test');
+    assert.equal(theme.customImage.dimLevel, 0);
+    assert.equal(encoded.includes(Buffer.from([0x6a])), true, 'field 13 must be present in the wire payload');
 });
 
 test('setGroupWallpaper encrypts, uploads, and relays CHAT_THEME_SETTING', async () => {
@@ -53,5 +85,6 @@ test('setGroupWallpaper encrypts, uploads, and relays CHAT_THEME_SETTING', async
     assert.equal(relays[0][2].messageId, 'WALLPAPER_TEST_ID');
     assert.equal(relays[0][1].protocolMessage.type, proto.Message.ProtocolMessage.Type.CHAT_THEME_SETTING);
     assert.equal(relays[0][1].protocolMessage.chatThemeSetting.customImage.directPath, '/mms/chat-wallpaper-image/test');
+    assert.deepEqual(relays[0][2].additionalAttributes, undefined);
     assert.equal(result.key.id, 'WALLPAPER_TEST_ID');
 });

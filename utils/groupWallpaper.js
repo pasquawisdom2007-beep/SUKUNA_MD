@@ -111,6 +111,32 @@ async function readImage(image) {
     throw new Error('no image supplied');
 }
 
+function buildWallpaperMessage({ directPath, mediaKey, fileEncSha256, fileSha256, settingTimestampMs, dimLevel = 0 }) {
+    if (!directPath) throw new Error('wallpaper upload returned no direct path');
+    if (!mediaKey || !fileEncSha256 || !fileSha256) throw new Error('wallpaper upload returned incomplete encryption metadata');
+
+    // Convert through the fork's generated protobuf class before relay. This
+    // guarantees that the oneof field is emitted as field 13 (customImage),
+    // rather than relying on relayMessage to infer a plain JavaScript object.
+    return proto.Message.fromObject({
+        protocolMessage: {
+            type: proto.Message.ProtocolMessage.Type.CHAT_THEME_SETTING,
+            chatThemeSetting: {
+                settingTimestampMs: Number.isFinite(Number(settingTimestampMs))
+                    ? Number(settingTimestampMs)
+                    : Date.now(),
+                customImage: {
+                    directPath,
+                    mediaKey,
+                    fileEncSha256,
+                    fileSha256,
+                    dimLevel: Number.isFinite(Number(dimLevel)) ? Number(dimLevel) : 0,
+                },
+            },
+        },
+    });
+}
+
 async function setGroupWallpaper(sock, jid, image, options = {}) {
     if (!sock || typeof sock.waUploadToServer !== 'function' || typeof sock.relayMessage !== 'function') {
         throw new Error('WhatsApp socket does not support wallpaper upload');
@@ -135,28 +161,20 @@ async function setGroupWallpaper(sock, jid, image, options = {}) {
     } finally {
         await fsp.unlink(encFilePath).catch(() => {});
     }
-    if (!directPath) throw new Error('wallpaper upload returned no direct path');
-
-    const message = {
-        protocolMessage: {
-            type: proto.Message.ProtocolMessage.Type.CHAT_THEME_SETTING,
-            chatThemeSetting: {
-                settingTimestampMs: options.settingTimestampMs ?? Date.now(),
-                customImage: {
-                    directPath,
-                    mediaKey,
-                    fileEncSha256,
-                    fileSha256,
-                    dimLevel: options.dimLevel ?? 0,
-                },
-            },
-        },
-    };
-    const messageId = options.messageId || generateMessageIDV2(sock.user?.id);
-    await sock.relayMessage(jid, message, {
-        messageId,
-        additionalAttributes: { type: 'media' },
+    const message = buildWallpaperMessage({
+        directPath,
+        mediaKey,
+        fileEncSha256,
+        fileSha256,
+        settingTimestampMs: options.settingTimestampMs,
+        dimLevel: options.dimLevel,
     });
+    const messageId = options.messageId || generateMessageIDV2(sock.user?.id);
+    // Do not force `type=media` here. The payload is a protocol/chat message;
+    // the uploaded image is referenced by customImage and is not the stanza's
+    // top-level media body. Baileys will select the correct group fan-out and
+    // addressing attributes itself.
+    await sock.relayMessage(jid, message, { messageId });
     return { key: { remoteJid: jid, fromMe: true, id: messageId }, message };
 }
 
@@ -168,5 +186,6 @@ module.exports = {
     presetNames,
     presetPath,
     readImage,
+    buildWallpaperMessage,
     setGroupWallpaper,
 };
