@@ -110,12 +110,20 @@ async function downloadMessageBuffer(candidate, found = null, retries = 2) {
         try {
             let buffer;
             if (fullMessage && typeof downloadMediaMessage === 'function') {
-                buffer = await downloadMediaMessage(fullMessage, 'buffer');
-            } else if (found && hasUsableDescriptor(found.mediaMsg)) {
-                buffer = await streamToBuffer(await downloadContentFromMessage(found.mediaMsg, found.mediaType));
-            } else {
-                throw new Error('The original media descriptor is unavailable');
+                try {
+                    buffer = await downloadMediaMessage(fullMessage, 'buffer');
+                } catch (messageError) {
+                    // Android Chrome view-once V2Extension envelopes can be
+                    // rejected by the message-level helper even though the
+                    // nested media descriptor is still valid. Fall through
+                    // to the descriptor path before retrying the whole job.
+                    lastError = messageError;
+                }
             }
+            if (!buffer && found && hasUsableDescriptor(found.mediaMsg)) {
+                buffer = await streamToBuffer(await downloadContentFromMessage(found.mediaMsg, found.mediaType));
+            }
+            if (!buffer) throw lastError || new Error('The original media descriptor is unavailable');
             if (!Buffer.isBuffer(buffer) || buffer.length === 0) throw new Error('Empty media buffer received');
             return buffer;
         } catch (error) {
