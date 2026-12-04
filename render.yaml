@@ -1,32 +1,6 @@
+# Render Blueprint for the standalone Lumina Assistant static site.
+# Deploy this repository as a Render Static Site; no Node process is needed.
 services:
-  - type: web
-    name: sukuna-md
-    runtime: node
-    plan: free
-    buildCommand: npm install --omit=dev --no-audit --no-fund
-    startCommand: npm start
-    healthCheckPath: /health
-    envVars:
-      - key: NODE_ENV
-        value: production
-      - key: PAIR_SITE_URL
-        value: https://pair-site-wmte.onrender.com
-      - key: PAIR_SITE_FALLBACK_URL
-        value: https://pair-site-91ob.onrender.com
-      - key: PAIR_NUMBER
-        sync: false
-      - key: SESSION_ID
-        sync: false
-      - key: OWNER_NUMBER
-        sync: false
-      - key: AGNES_API_KEY
-        sync: false
-      - key: AGNES_MODEL
-        value: agnes-2.5-flash
-
-  # The compiled Lumina/Sukuna agent dashboard is a separate static service.
-  # Keeping it separate prevents Render from trying to run the WhatsApp bot
-  # as the dashboard process and makes the dashboard available at `/`.
   - type: web
     name: lumina-assistant
     runtime: static
