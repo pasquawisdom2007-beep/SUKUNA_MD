@@ -5,6 +5,7 @@ services:
     plan: free
     buildCommand: npm install --omit=dev --no-audit --no-fund
     startCommand: npm start
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
@@ -22,3 +23,13 @@ services:
         sync: false
       - key: AGNES_MODEL
         value: agnes-2.5-flash
+
+  # The compiled Lumina/Sukuna agent dashboard is a separate static service.
+  # Keeping it separate prevents Render from trying to run the WhatsApp bot
+  # as the dashboard process and makes the dashboard available at `/`.
+  - type: web
+    name: lumina-assistant
+    runtime: static
+    plan: free
+    buildCommand: "true"
+    staticPublishPath: ./agent-web

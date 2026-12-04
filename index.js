@@ -65,6 +65,10 @@ function serveAgentFile(req, res, requestUrl) {
 }
 const healthServer = http.createServer((req, res) => {
     const requestUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+    if (requestUrl.pathname === '/agent' && (req.method === 'GET' || req.method === 'HEAD')) {
+        res.writeHead(308, { Location: '/agent/' });
+        return res.end();
+    }
     if (requestUrl.pathname === '/agent' || requestUrl.pathname === '/agent/' || requestUrl.pathname.startsWith('/agent/')) {
         return serveAgentFile(req, res, requestUrl);
     }
