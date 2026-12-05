@@ -93,7 +93,7 @@ async function getPasquaAIReply(prompt, memKey = 'pasqua:global', options = {}) 
 module.exports = {
     name: 'pasqua',
     aliases: ['sukuna', 'pasquaai'],
-    description: 'Pasqua AI — Sukuna personality with per-group and global group modes.',
+    description: 'Pasqua AI — restricted owner/mod mode with optional global group access.',
     usage: '.pasqua on | .pasqua on g | .pasqua off | .pasqua <your question>',
     category: 'ai',
 
@@ -121,8 +121,9 @@ module.exports = {
 
         // ── Global group mode: .pasqua on g / .pasqua off g ────────────────
         if (sub === 'on g' || sub === 'off g') {
-            if (!isOwner) return plainReply('🛡️ Only the bot owner can change Pasqua global mode.');
+            if (!isOwner) return plainReply('🛡️ Only the bot owner or an authorized moderator can change Pasqua global mode.');
             const enabled = sub === 'on g';
+            if (typeof database.setPasquaMode === 'function') database.setPasquaMode(phoneNumber, enabled ? 'restricted' : 'off');
             database.setPasquaGlobal(phoneNumber, enabled);
             if (!enabled) database.setPasquaGlobalVoice(phoneNumber, false);
             return plainReply(enabled
@@ -156,21 +157,26 @@ module.exports = {
 
         // ── Toggle on ──────────────────────────────────────────────────────
         if (sub === 'on') {
-            database.setGroup(chatKey, 'pasquaai', true);
-            return plainReply('Okay, I’ll reply here now. 🙂');
+            if (!isOwner) return plainReply('🛡️ Only the bot owner or an authorized moderator can activate Pasqua.');
+            if (typeof database.setPasquaMode === 'function') database.setPasquaMode(phoneNumber, 'restricted');
+            return plainReply('👹 *Pasqua is ON in restricted mode.*\n\nOnly the owner, moderators, sudo users, and users explicitly added with `.allowchat` can trigger me. I will reply only when called, tagged, or replied to. Use `.pasqua on g` to allow triggered replies in every group.');
         }
 
         // ── Toggle off ────────────────────────────────────────────────────
         if (sub === 'off') {
+            if (!isOwner) return plainReply('🛡️ Only the bot owner or an authorized moderator can deactivate Pasqua.');
+            if (typeof database.setPasquaMode === 'function') database.setPasquaMode(phoneNumber, 'off');
+            database.setPasquaGlobal(phoneNumber, false);
             database.setGroup(chatKey, 'pasquaai', false);
             database.setGroup(chatKey, 'pasquaVoice', false);
-            return plainReply('Okay, I’ll stay quiet here.');
+            return plainReply('👹 *Pasqua is OFF.*\n\nI will stay quiet until the owner or a moderator runs `.pasqua on` or `.pasqua on g`.');
         }
 
         // ── Direct question or attached-media analysis ─────────────────────
         // Pasqua must be explicitly enabled before it answers.
-        if (!database.getGroup(chatKey)?.pasquaai) {
-            return reply('👹 Pasqua AI is off in this chat. Use /pasqua on to enable it.');
+        const currentMode = typeof database.getPasquaMode === 'function' ? database.getPasquaMode(phoneNumber) : 'off';
+        if (!database.getGroup(chatKey)?.pasquaai && currentMode !== 'restricted' && !(isGroup && database.getPasquaGlobal(phoneNumber))) {
+            return reply('👹 Pasqua AI is off. Use `.pasqua on` or `.pasqua on g` to enable it.');
         }
 
         let attachment = null;

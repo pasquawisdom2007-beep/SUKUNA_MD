@@ -71,6 +71,25 @@ class Database {
         return this.data.settings.aiBadge;
     }
 
+    // ── Auto view-once recovery — per paired bot account ───────────────────
+    // off: disabled; global: recover view-once media from groups and DMs;
+    // dm: recover only view-once media received in private chats.
+    getAutoVVMode(phoneNumber) {
+        const key = String(phoneNumber || '').replace(/\D/g, '');
+        const mode = this.data.users[key]?.autoVVMode;
+        return mode === 'global' || mode === 'dm' ? mode : 'off';
+    }
+
+    setAutoVVMode(phoneNumber, mode) {
+        const key = String(phoneNumber || '').replace(/\D/g, '');
+        if (!key) return 'off';
+        const next = mode === 'global' || mode === 'dm' ? mode : 'off';
+        if (!this.data.users[key]) this.data.users[key] = {};
+        this.data.users[key].autoVVMode = next;
+        this.save('users');
+        return next;
+    }
+
     // ── Sticker reaction toggle — isolated per group or personal chat ───────
     // A chat-keyed setting keeps group configuration separate from DMs and
     // also prevents one paired bot session's setting from leaking into another.
@@ -605,6 +624,59 @@ class Database {
         if (!this.data.users[phoneNumber]) this.data.users[phoneNumber] = {};
         this.data.users[phoneNumber].pasquaGlobalVoice = !!value;
         this.save('users');
+    }
+
+    // ── Pasqua access policy — per paired bot account ───────────────────────
+    // restricted: only owner/mod/sudo/allowed users may trigger Pasqua;
+    // off: no bot-wide Pasqua policy is active (legacy group settings still work).
+    getPasquaMode(phoneNumber) {
+        const key = String(phoneNumber || '').replace(/\D/g, '');
+        return this.data.users[key]?.pasquaMode === 'restricted' ? 'restricted' : 'off';
+    }
+
+    setPasquaMode(phoneNumber, mode) {
+        const key = String(phoneNumber || '').replace(/\D/g, '');
+        if (!key) return 'off';
+        if (!this.data.users[key]) this.data.users[key] = {};
+        this.data.users[key].pasquaMode = mode === 'restricted' ? 'restricted' : 'off';
+        this.save('users');
+        return this.data.users[key].pasquaMode;
+    }
+
+    getPasquaAllowedUsers(phoneNumber) {
+        const key = String(phoneNumber || '').replace(/\D/g, '');
+        const list = this.data.users[key]?.pasquaAllowedUsers;
+        return Array.isArray(list) ? list : [];
+    }
+
+    isPasquaAllowedUser(phoneNumber, userJid) {
+        const number = String(userJid || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+        return !!number && this.getPasquaAllowedUsers(phoneNumber).some(jid =>
+            String(jid).split('@')[0].split(':')[0].replace(/\D/g, '') === number
+        );
+    }
+
+    addPasquaAllowedUser(phoneNumber, userJid) {
+        const key = String(phoneNumber || '').replace(/\D/g, '');
+        const jid = String(userJid || '').split(':')[0];
+        if (!key || !/^\d+@s\.whatsapp\.net$/.test(jid)) return false;
+        if (!this.data.users[key]) this.data.users[key] = {};
+        if (!Array.isArray(this.data.users[key].pasquaAllowedUsers)) this.data.users[key].pasquaAllowedUsers = [];
+        if (!this.data.users[key].pasquaAllowedUsers.includes(jid)) this.data.users[key].pasquaAllowedUsers.push(jid);
+        this.save('users');
+        return true;
+    }
+
+    removePasquaAllowedUser(phoneNumber, userJid) {
+        const key = String(phoneNumber || '').replace(/\D/g, '');
+        if (!key || !Array.isArray(this.data.users[key]?.pasquaAllowedUsers)) return false;
+        const number = String(userJid || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+        const before = this.data.users[key].pasquaAllowedUsers.length;
+        this.data.users[key].pasquaAllowedUsers = this.data.users[key].pasquaAllowedUsers.filter(jid =>
+            String(jid).split('@')[0].split(':')[0].replace(/\D/g, '') !== number
+        );
+        this.save('users');
+        return before !== this.data.users[key].pasquaAllowedUsers.length;
     }
 
     // ── Group Chatbot (AI auto-reply for groups, tag-gated) ───────────────
