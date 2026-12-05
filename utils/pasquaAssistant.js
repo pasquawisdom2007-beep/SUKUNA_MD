@@ -123,11 +123,25 @@ function routeNaturalLanguage(text) {
   if (/\b(?:unlock|open)\b.*\b(group|chat)\b|\b(group|chat)\b.*\b(?:unlock|open)\b/.test(lower)) {
     return { commandName: 'unlock', args: [] };
   }
-  const subjectMatch = raw.match(/\b(?:change|rename|set|update)\b.*\b(?:group|chat)\s+(?:name|subject)\b\s*(?:to|as|into|:)?\s*(.+)$/i)
-    || raw.match(/\b(?:group|chat)\s+(?:name|subject)\b\s*(?:to|as|into|:)?\s*(.+)$/i);
-  if (subjectMatch?.[1]?.trim()) {
-    return { commandName: 'setsubject', args: subjectMatch[1].trim().split(/\s+/) };
-  }
+  // Group metadata actions are common enough to route locally. This avoids
+  // making the AI guess whether “name”, “title”, “subject”, “bio”, or
+  // “description” refers to the current group.
+  const metadataValue = value => String(value || '')
+    .trim()
+    .replace(/^["'`]+|["'`]+$/g, '')
+    .replace(/[.!?]+$/g, '')
+    .trim();
+  const subjectMatch = raw.match(/\b(?:change|rename|set|update|edit|make)\b.*?\b(?:group|chat)\s+(?:name|title|subject)\b\s*(?:to|as|into|:|=)?\s*(.+)$/i)
+    || raw.match(/\b(?:group|chat)\s+(?:name|title|subject)\b\s*(?:to|as|into|:|=)?\s*(.+)$/i)
+    || raw.match(/\b(?:rename|name)\s+(?:this|the)\s+(?:group|chat)\s*(?:to|as|into|:|=)?\s*(.+)$/i);
+  const subject = metadataValue(subjectMatch?.[1]);
+  if (subject) return { commandName: 'setsubject', args: subject.split(/\s+/) };
+
+  const descriptionMatch = raw.match(/\b(?:change|set|update|edit|rewrite|make)\b.*?\b(?:group|chat)(?:'s|s)?\s+(?:description|desc|bio|about)\b\s*(?:to|as|into|:|=)?\s*(.+)$/i)
+    || raw.match(/\b(?:change|set|update|edit|rewrite)\b.*?\b(?:description|desc|bio|about)\b\s*(?:of|for)\s+(?:this|the)\s+(?:group|chat)\s*(?:to|as|into|:|=)?\s*(.+)$/i)
+    || raw.match(/\b(?:group|chat)\s+(?:description|desc|bio|about)\b\s*(?:to|as|into|:|=)?\s*(.+)$/i);
+  const description = metadataValue(descriptionMatch?.[1]);
+  if (description) return { commandName: 'setdesc', args: description.split(/\s+/) };
   if (/\bpromote\b|\bmake\s+.+\badmin\b|\bgive\s+.+\badmin\b/.test(lower)) {
     const number = raw.match(/\b\d{7,16}\b/);
     return { commandName: 'promote', args: number ? [number[0]] : [] };

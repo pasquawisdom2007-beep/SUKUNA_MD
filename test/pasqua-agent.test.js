@@ -14,6 +14,11 @@ test('natural-language operational phrases map to real command names', () => {
     assert.deepEqual(routeNaturalLanguage('Pasqua run menu'), { commandName: 'menu', args: [] });
     assert.deepEqual(routeNaturalLanguage('execute setsubject DEVS'), { commandName: 'setsubject', args: ['DEVS'] });
     assert.deepEqual(routeNaturalLanguage('change this group name to DEVS'), { commandName: 'setsubject', args: ['DEVS'] });
+    assert.deepEqual(routeNaturalLanguage('Hmm pasqua change this group name DEVS'), { commandName: 'setsubject', args: ['DEVS'] });
+    assert.deepEqual(routeNaturalLanguage('rename the chat title as Code Base'), { commandName: 'setsubject', args: ['Code', 'Base'] });
+    assert.deepEqual(routeNaturalLanguage('change this group description to Welcome to Codebase'), { commandName: 'setdesc', args: ['Welcome', 'to', 'Codebase'] });
+    assert.deepEqual(routeNaturalLanguage("set the group's bio: Builders only"), { commandName: 'setdesc', args: ['Builders', 'only'] });
+    assert.deepEqual(routeNaturalLanguage('update the description of this chat to No spam'), { commandName: 'setdesc', args: ['No', 'spam'] });
     assert.deepEqual(routeNaturalLanguage('Pasqua, close the group'), { commandName: 'lock', args: [] });
     assert.deepEqual(routeNaturalLanguage('please open this chat again'), { commandName: 'unlock', args: [] });
     assert.deepEqual(routeNaturalLanguage('promote 2348012345678'), { commandName: 'promote', args: ['2348012345678'] });
