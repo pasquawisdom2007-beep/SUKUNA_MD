@@ -118,11 +118,20 @@ function normalizePlan(raw, commandLoader) {
     };
 }
 
-async function planCommandIntent({ text, commandLoader, key = 'pasqua:planner', ask } = {}) {
+async function planCommandIntent({ text, commandLoader, key = 'pasqua:planner', ask, learnedContext } = {}) {
     const userText = clean(text, 1200);
     if (!userText || !commandLoader) return { kind: 'conversation' };
     const catalog = commandCatalog(commandLoader);
     const askFn = ask || require('./smartAI').ask;
+    const context = learnedContext || {};
+    const lessons = Array.isArray(context.commandLessons) ? context.commandLessons.slice(-12) : [];
+    const failures = Array.isArray(context.failures) ? context.failures.slice(-5) : [];
+    const learnedText = lessons.length
+        ? `Successful local mappings (hints only; still validate against the registry):\n${lessons.map(item => JSON.stringify({ request: item.request, commandName: item.commandName, args: item.args })).join('\n')}`
+        : '';
+    const failureText = failures.length
+        ? `Recent local failures (do not repeat a failed action blindly):\n${failures.map(item => JSON.stringify({ commandName: item.commandName, error: item.error })).join('\n')}`
+        : '';
     const system = [
         'You are the SUKUNA MD command-intent planner inside Pasqua AI.',
         'Understand the user semantically across languages, slang, abbreviations, and mixed language. Do not translate word-by-word and do not invent commands.',
@@ -132,6 +141,8 @@ async function planCommandIntent({ text, commandLoader, key = 'pasqua:planner', 
         'Return JSON only with this shape: {"kind":"command|conversation|troubleshoot|clarify","commandName":"name or empty","args":["..."],"confidence":0.0,"summary":"short","clarification":"short"}.',
         'For ambiguous requests use clarify and ask one short question. For a technical failure report use troubleshoot unless the user clearly asks to execute a repair command.',
         `Live registry (${catalog.total} commands; ${catalog.included} catalog rows included):\n${catalog.text}`,
+        learnedText,
+        failureText,
     ].join('\n\n');
     let response = null;
     try {

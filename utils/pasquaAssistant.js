@@ -103,6 +103,44 @@ function routeNaturalLanguage(text) {
     if (/\b(status|state|settings?)\b/.test(lower)) return { commandName: 'antilink', args: ['status'] };
   }
 
+  // Common operational phrasing stays deterministic when the corresponding
+  // live command exists. The session dispatcher still applies its normal
+  // group, owner, admin, private-mode, and confirmation guards.
+  if (/\b(?:lock|close|shut)\b.*\b(group|chat)\b|\b(group|chat)\b.*\b(?:lock|close|shut)\b/.test(lower)) {
+    return { commandName: 'lock', args: [] };
+  }
+  if (/\b(?:unlock|open)\b.*\b(group|chat)\b|\b(group|chat)\b.*\b(?:unlock|open)\b/.test(lower)) {
+    return { commandName: 'unlock', args: [] };
+  }
+  if (/\bpromote\b|\bmake\s+.+\badmin\b|\bgive\s+.+\badmin\b/.test(lower)) {
+    const number = raw.match(/\b\d{7,16}\b/);
+    return { commandName: 'promote', args: number ? [number[0]] : [] };
+  }
+  if (/\bkick\s+all\b|\bremove\s+everyone\b|\bclear\s+(?:the\s+)?group\b/.test(lower)) {
+    return { commandName: 'kickall', args: [] };
+  }
+  if (/\b(?:approve|accept|allow)\b.*\b(?:pending|request|requests)\b|\b(?:pending|join)\s+requests?\b/.test(lower)) {
+    return { commandName: 'approve', args: [] };
+  }
+  if (/\bwelcome\b/.test(lower) && /\b(?:enable|turn on|activate|start)\b/.test(lower)) {
+    return { commandName: 'welcome', args: ['on'] };
+  }
+  if (/\bwelcome\b/.test(lower) && /\b(?:disable|turn off|deactivate|stop)\b/.test(lower)) {
+    return { commandName: 'welcome', args: ['off'] };
+  }
+  if (/\b(?:auto\s*vv|autovv|view[- ]once)\b/.test(lower) && /\b(?:enable|turn on|activate|start|on)\b/.test(lower)) {
+    return { commandName: 'autovv', args: ['on'] };
+  }
+  if (/\b(?:auto\s*vv|autovv|view[- ]once)\b/.test(lower) && /\b(?:disable|turn off|deactivate|stop|off)\b/.test(lower)) {
+    return { commandName: 'autovv', args: ['off'] };
+  }
+  if (/\b(?:check|look|see|find)\b.*\bupdates?\b|\bupdates?\b.*\b(?:available|pending|check)\b/.test(lower)) {
+    return { commandName: 'update', args: ['check'] };
+  }
+  if (/\b(?:run|apply|install|do)\b.*\bupdate\b|\bupdate\s+(?:the\s+)?bot\b/.test(lower)) {
+    return { commandName: 'update', args: [] };
+  }
+
   // Calculator: only route when an actual expression is present, so “what is your name?” stays AI.
   const calcMatch = raw.match(/^(?:calculate|compute|solve|evaluate)\s+(.+)$/i)
     || raw.match(/^what(?:'s| is)\s+([\d\s()+%*/.\-^]+)\??$/i);

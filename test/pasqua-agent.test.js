@@ -1,0 +1,45 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { routeNaturalLanguage } = require('../utils/pasquaAssistant');
+const memory = require('../utils/pasquaMemory');
+const router = require('../utils/pasquaCommandRouter');
+
+function database() {
+    return { data: {}, saves: [], save(name) { this.saves.push(name); } };
+}
+
+test('natural-language operational phrases map to real command names', () => {
+    assert.deepEqual(routeNaturalLanguage('Pasqua, close the group'), { commandName: 'lock', args: [] });
+    assert.deepEqual(routeNaturalLanguage('please open this chat again'), { commandName: 'unlock', args: [] });
+    assert.deepEqual(routeNaturalLanguage('promote 2348012345678'), { commandName: 'promote', args: ['2348012345678'] });
+    assert.deepEqual(routeNaturalLanguage('turn on welcome messages'), { commandName: 'welcome', args: ['on'] });
+    assert.deepEqual(routeNaturalLanguage('check if there are updates'), { commandName: 'update', args: ['check'] });
+    assert.deepEqual(routeNaturalLanguage('enable autovv'), { commandName: 'autovv', args: ['on'] });
+});
+
+test('memory stores successful mappings and failures but rejects secret-like text', () => {
+    const db = database();
+    memory.rememberCommand(db, 'chat', { request: 'what is the bot latency', commandName: 'ping', args: [], success: true });
+    memory.recordFailure(db, 'chat', { request: 'restart it', commandName: 'restart', error: 'temporary socket failure' });
+    memory.rememberCommand(db, 'chat', { request: 'my api key is secret', commandName: 'ping', success: true });
+    const context = memory.getPlanningContext(db, 'chat');
+    assert.equal(context.commandLessons.length, 1);
+    assert.equal(context.commandLessons[0].commandName, 'ping');
+    assert.equal(context.failures.length, 1);
+    assert.equal(JSON.stringify(db.data), JSON.stringify(db.data).replace(/api key is secret/g, ''));
+});
+
+test('learned mappings are supplied as planner hints, not trusted commands', async () => {
+    let prompt = '';
+    const commands = [{ name: 'ping', category: 'admin', execute() {} }];
+    const result = await router.planCommandIntent({
+        text: 'check the bot',
+        commandLoader: { getAll: () => commands, getCommand: name => name === 'ping' ? commands[0] : null },
+        learnedContext: { commandLessons: [{ request: 'check the bot', commandName: 'ping', args: [] }] },
+        ask: async ({ system }) => { prompt = system; return JSON.stringify({ kind: 'command', commandName: 'ping', confidence: 0.9 }); },
+    });
+    assert.equal(result.commandName, 'ping');
+    assert.match(prompt, /Successful local mappings/);
+});
