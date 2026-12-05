@@ -84,7 +84,18 @@ function routeNaturalLanguage(text) {
     arabic: 'ar', hindi: 'hi', turkish: 'tr', yoruba: 'yo', igbo: 'ig',
   };
 
-  if (/\b(show|open|display|bring up)\b.*\b(menu|commands?)\b|\b(main menu|command list|what can you do|capabilities|list your commands|show commands)\b/.test(lower)) {
+  // Exact command requests are validated against commandLoader by the
+  // dispatcher, so this handles every registered command without inventing
+  // commands or sending the request to ordinary chat first.
+  const directCommand = raw.match(/^(?:run|execute|use|invoke|call|do)\s+([a-z0-9][a-z0-9_-]*)(?:\s+(.+))?$/i);
+  if (directCommand) {
+    return {
+      commandName: directCommand[1].toLowerCase(),
+      args: directCommand[2] ? directCommand[2].trim().split(/\s+/) : [],
+    };
+  }
+
+  if (/\b(show|open|display|bring up|run|execute|use)\b.*\b(menu|commands?)\b|\b(main menu|command list|what can you do|capabilities|list your commands|show commands)\b/.test(lower)) {
     return { commandName: 'menu', args: [] };
   }
   if (/\bping\b|\blatency\b|\btest (?:the )?bot\b|\bare you online\b/.test(lower)) {
@@ -111,6 +122,11 @@ function routeNaturalLanguage(text) {
   }
   if (/\b(?:unlock|open)\b.*\b(group|chat)\b|\b(group|chat)\b.*\b(?:unlock|open)\b/.test(lower)) {
     return { commandName: 'unlock', args: [] };
+  }
+  const subjectMatch = raw.match(/\b(?:change|rename|set|update)\b.*\b(?:group|chat)\s+(?:name|subject)\b\s*(?:to|as|into|:)?\s*(.+)$/i)
+    || raw.match(/\b(?:group|chat)\s+(?:name|subject)\b\s*(?:to|as|into|:)?\s*(.+)$/i);
+  if (subjectMatch?.[1]?.trim()) {
+    return { commandName: 'setsubject', args: subjectMatch[1].trim().split(/\s+/) };
   }
   if (/\bpromote\b|\bmake\s+.+\badmin\b|\bgive\s+.+\badmin\b/.test(lower)) {
     const number = raw.match(/\b\d{7,16}\b/);

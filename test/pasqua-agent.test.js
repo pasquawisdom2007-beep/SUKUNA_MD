@@ -11,6 +11,9 @@ function database() {
 }
 
 test('natural-language operational phrases map to real command names', () => {
+    assert.deepEqual(routeNaturalLanguage('Pasqua run menu'), { commandName: 'menu', args: [] });
+    assert.deepEqual(routeNaturalLanguage('execute setsubject DEVS'), { commandName: 'setsubject', args: ['DEVS'] });
+    assert.deepEqual(routeNaturalLanguage('change this group name to DEVS'), { commandName: 'setsubject', args: ['DEVS'] });
     assert.deepEqual(routeNaturalLanguage('Pasqua, close the group'), { commandName: 'lock', args: [] });
     assert.deepEqual(routeNaturalLanguage('please open this chat again'), { commandName: 'unlock', args: [] });
     assert.deepEqual(routeNaturalLanguage('promote 2348012345678'), { commandName: 'promote', args: ['2348012345678'] });
@@ -42,4 +45,15 @@ test('learned mappings are supplied as planner hints, not trusted commands', asy
     });
     assert.equal(result.commandName, 'ping');
     assert.match(prompt, /Successful local mappings/);
+});
+
+test('large registries expose all command names and rank relevant details', () => {
+    const rows = [
+        { name: 'aaa', aliases: [], category: 'utility', description: 'first', execute() {} },
+        { name: 'setsubject', aliases: ['setname'], category: 'moderation', description: 'Set the group name/subject', execute() {} },
+    ];
+    const catalog = router.commandCatalog({ getAll: () => rows }, 1000, 'change group name');
+    assert.match(catalog.namesText, /setsubject/);
+    assert.equal(catalog.ranked, 1);
+    assert.match(catalog.text, /setsubject/);
 });
