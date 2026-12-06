@@ -208,6 +208,42 @@ function routeNaturalLanguage(text) {
   return null;
 }
 
+function resolveRegistryCommand(text, commandLoader) {
+  const raw = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!raw || typeof commandLoader?.getAll !== 'function') return null;
+  const commands = commandLoader.getAll().filter(command => command && command.name);
+  const candidates = [];
+  for (const command of commands) {
+    for (const token of [command.name, ...(Array.isArray(command.aliases) ? command.aliases : [])]) {
+      const value = String(token || '').trim().toLowerCase();
+      if (/^[a-z0-9][a-z0-9_-]*$/i.test(value)) candidates.push({ command, token: value });
+    }
+  }
+  candidates.sort((a, b) => b.token.length - a.token.length);
+  const lower = raw.toLowerCase();
+  const match = candidates.find(candidate => new RegExp(`(^|[^a-z0-9_-])${candidate.token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^a-z0-9_-])`, 'i').test(lower));
+  if (!match) return null;
+
+  const escaped = match.token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const tokenMatch = new RegExp(`(^|[^a-z0-9_-])${escaped}(?=$|[^a-z0-9_-])`, 'i').exec(raw);
+  if (!tokenMatch) return null;
+  const before = raw.slice(0, tokenMatch.index + tokenMatch[0].length).trim();
+  const after = raw.slice(tokenMatch.index + tokenMatch[0].length).trim();
+  if (['pasqua', 'pasquaai', 'sukuna'].includes(String(match.command.name).toLowerCase())
+    && !/\b(?:run|execute|invoke|call|use|do)\b/i.test(before)) return null;
+  const intent = /\b(run|execute|use|invoke|call|do|enable|disable|activate|deactivate|start|stop|turn|open|close|show|check|set|change|update|delete|kick|promote|demote|approve|reject|allow|remove|send|create|generate|play|get|give|list|view|reset|clear)\b/i.test(before)
+    || /^(?:pasqua|sukuna|please|hey|hi|yo|hmm)\b/i.test(before.trim())
+    || !/\b(?:what|who|why|how|when|where|can you|do you)\b/i.test(raw);
+  if (!intent) return null;
+
+  let args = after ? after.split(/\s+/).filter(Boolean) : [];
+  const action = before.match(/\b(?:enable|activate|start|turn\s+on)\b/i)
+    ? 'on'
+    : before.match(/\b(?:disable|deactivate|stop|turn\s+off)\b/i) ? 'off' : null;
+  if (action && !args.length) args = [action];
+  return { commandName: match.command.name, args };
+}
+
 function concisePrompt(request, knowledge) {
   return `${knowledge}\n\nYou are Pasqua: short, clear, friendly, and a little critical when needed. You are the heart of SUKUNA MD, made by Pasqua, version 3.0.0. Use simple words; do not use big words, long talks, or long lists. Reply in 1 or 2 short sentences, with one light emoji only when it fits. If asked for uptime, say a live uptime check needs the bot status command. If asked for the pair link, give the pair site and its 3 short steps. Never invent a command or claim an action was done unless it was routed.\n\nUser request: ${request}`;
 }
@@ -217,6 +253,7 @@ module.exports = {
   detectTrigger,
   buildKnowledge,
   routeNaturalLanguage,
+  resolveRegistryCommand,
   concisePrompt,
 };
 

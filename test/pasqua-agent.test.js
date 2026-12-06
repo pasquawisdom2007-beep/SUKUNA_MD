@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { routeNaturalLanguage } = require('../utils/pasquaAssistant');
+const { routeNaturalLanguage, resolveRegistryCommand } = require('../utils/pasquaAssistant');
 const memory = require('../utils/pasquaMemory');
 const router = require('../utils/pasquaCommandRouter');
 
@@ -61,4 +61,18 @@ test('large registries expose all command names and rank relevant details', () =
     assert.match(catalog.namesText, /setsubject/);
     assert.equal(catalog.ranked, 1);
     assert.match(catalog.text, /setsubject/);
+});
+
+test('registry-wide resolver executes any named command or alias from natural language', () => {
+    const commands = [
+        { name: 'antidelete', aliases: ['antidel', 'ad'], execute() {} },
+        { name: 'welcome', aliases: ['welcomemsg'], execute() {} },
+        { name: 'customtool', aliases: ['ctool'], execute() {} },
+    ];
+    const loader = { getAll: () => commands };
+    assert.deepEqual(resolveRegistryCommand('Enable antidelete', loader), { commandName: 'antidelete', args: ['on'] });
+    assert.deepEqual(resolveRegistryCommand('Pasqua turn off antidel', loader), { commandName: 'antidelete', args: ['off'] });
+    assert.deepEqual(resolveRegistryCommand('Pasqua run ctool alpha beta', loader), { commandName: 'customtool', args: ['alpha', 'beta'] });
+    assert.deepEqual(resolveRegistryCommand('Pasqua customtool alpha beta', loader), { commandName: 'customtool', args: ['alpha', 'beta'] });
+    assert.equal(resolveRegistryCommand('Pasqua sup', { getAll: () => [{ name: 'pasqua', execute() {} }] }), null);
 });
