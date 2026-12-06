@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { routeNaturalLanguage, resolveRegistryCommand } = require('../utils/pasquaAssistant');
+const { detectTrigger, routeNaturalLanguage, resolveRegistryCommand } = require('../utils/pasquaAssistant');
 const memory = require('../utils/pasquaMemory');
 const router = require('../utils/pasquaCommandRouter');
 
@@ -75,4 +75,21 @@ test('registry-wide resolver executes any named command or alias from natural la
     assert.deepEqual(resolveRegistryCommand('Pasqua run ctool alpha beta', loader), { commandName: 'customtool', args: ['alpha', 'beta'] });
     assert.deepEqual(resolveRegistryCommand('Pasqua customtool alpha beta', loader), { commandName: 'customtool', args: ['alpha', 'beta'] });
     assert.equal(resolveRegistryCommand('Pasqua sup', { getAll: () => [{ name: 'pasqua', execute() {} }] }), null);
+});
+
+test('screenshot wording is executable when Pasqua is replied to', () => {
+    const trigger = detectTrigger({
+        body: 'Enable antidelete',
+        content: { extendedTextMessage: { contextInfo: { participant: 'bot@s.whatsapp.net' } } },
+        botIds: new Set(['bot@s.whatsapp.net']),
+        normalizeJid: value => value,
+        conversationKey: 'pasqua:test:group',
+        isPrivate: false,
+        allowNaturalChat: false,
+    });
+    assert.equal(trigger.triggered, true);
+    assert.equal(trigger.repliedToBot, true);
+    assert.deepEqual(resolveRegistryCommand(trigger.text, {
+        getAll: () => [{ name: 'antidelete', aliases: ['antidel'], execute() {} }],
+    }), { commandName: 'antidelete', args: ['on'] });
 });
