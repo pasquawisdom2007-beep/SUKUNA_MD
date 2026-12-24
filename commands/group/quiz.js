@@ -148,7 +148,7 @@ const SUBJECT_ALIASES = {
     science: 'Science',
     history: 'History',
     geography: 'Geography', geo: 'Geography',
-    technology: 'Technology', tech: 'Technology', computers: 'Technology',
+    technology: 'Technology', tech: 'Technology', computer: 'Technology', computers: 'Technology',
     sports: 'Sports', sport: 'Sports',
     english: 'English', language: 'English',
     entertainment: 'Entertainment', movies: 'Entertainment', music: 'Entertainment',
