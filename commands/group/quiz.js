@@ -1,41 +1,101 @@
-/**
- * Quiz Command — Start a quick group quiz question
- * Usage: .quiz
- */
-const questions = [
-    { q:'What is the capital of France?', a:'paris', hint:'It starts with P' },
-    { q:'How many continents are there on Earth?', a:'7', hint:'Single digit number' },
-    { q:'What planet is closest to the Sun?', a:'mercury', hint:'Starts with M' },
-    { q:'Who wrote Romeo and Juliet?', a:'shakespeare', hint:'Famous English playwright' },
-    { q:'What is 15 × 15?', a:'225', hint:'Between 200 and 250' },
-    { q:'What gas makes up most of Earth\'s atmosphere?', a:'nitrogen', hint:'It\'s not oxygen!' },
-    { q:'In which country is the Amazon Rainforest mostly located?', a:'brazil', hint:'Largest country in South America' },
-    { q:'What is the chemical symbol for Gold?', a:'au', hint:'Two letters, not GD' },
-    { q:'How many sides does an octagon have?', a:'8', hint:'Think "octo"' },
-    { q:'What is the largest planet in our solar system?', a:'jupiter', hint:'Named after a Roman god' },
+'use strict';
+
+const crypto = require('crypto');
+
+const QUESTIONS = [
+    {
+        subject: 'Math',
+        question: '2 + 2 = ?',
+        options: ['3', '4', '5'],
+        correctIndex: 1,
+        explanation: '2 + 2 = 4',
+    },
+    {
+        subject: 'Science',
+        question: 'Which planet is known as the Red Planet?',
+        options: ['Earth', 'Mars', 'Jupiter'],
+        correctIndex: 1,
+        explanation: 'Mars is commonly called the Red Planet because of its reddish appearance.',
+    },
+    {
+        subject: 'General knowledge',
+        question: 'How many sides does a triangle have?',
+        options: ['2', '3', '4'],
+        correctIndex: 1,
+        explanation: 'A triangle has three sides.',
+    },
 ];
+
+function text(value) {
+    return { __typename: 'GenAIStudyMarkdownText', text: String(value) };
+}
+
+function buildQuizPayload(quiz) {
+    const unifiedResponse = {
+        __typename: 'GenAIUnifiedResponse',
+        response_id: crypto.randomUUID(),
+        sections: [{
+            __typename: 'GenAIUnifiedResponseSection',
+            view_model: {
+                __typename: 'GenAISingleLayoutViewModel',
+                primitive: {
+                    __typename: 'GenAIQuizPrimitive',
+                    title: 'Quick quiz',
+                    subject: quiz.subject,
+                    questions: [{
+                        __typename: 'GenAIQuizQuestion',
+                        question: text(quiz.question),
+                        options: quiz.options.map(text),
+                        correct_indices: [quiz.correctIndex],
+                        explanation: text(quiz.explanation),
+                    }],
+                },
+            },
+        }],
+    };
+
+    return {
+        botForwardedMessage: {
+            message: {
+                richResponseMessage: {
+                    messageType: 1,
+                    unifiedResponse: {
+                        data: Buffer.from(JSON.stringify(unifiedResponse)).toString('base64'),
+                    },
+                    contextInfo: {
+                        isForwarded: true,
+                        forwardOrigin: 4,
+                    },
+                },
+            },
+        },
+    };
+}
+
 module.exports = {
     name: 'quiz',
     aliases: ['groupquiz', 'startquiz'],
-    description: 'Start a quiz question in the group',
+    description: 'Send a native WhatsApp interactive GenAI quiz',
+    usage: '.quiz',
     category: 'group',
-    async execute({ sock, from, reply, isGroup }) {
+
+    async execute({ sock, from, reply, isGroup, args = [] }) {
         if (!isGroup) return reply('👥 This command can only be used in groups!');
-        const q = questions[Math.floor(Math.random() * questions.length)];
-        module.exports.currentAnswer = q.a;
-        module.exports.currentGroup = from;
-        await reply(
-            `🧠 *GROUP QUIZ!*\n\n` +
-            `❓ ${q.q}\n\n` +
-            `💡 Hint: ${q.hint}\n\n` +
-            `_First person to type the correct answer wins! You have 60 seconds!_`
-        );
-        setTimeout(async () => {
-            if (module.exports.currentAnswer) {
-                module.exports.currentAnswer = null;
-                try { await sock.sendMessage(from, { text: `⏰ *Time's up!*\n\nThe answer was: *${q.a.toUpperCase()}*\n\nBetter luck next time! 🎯` }); }
-                catch {}
-            }
-        }, 60000);
-    }
+
+        const requestedIndex = Number.parseInt(args[0], 10);
+        const index = Number.isInteger(requestedIndex) && requestedIndex >= 1 && requestedIndex <= QUESTIONS.length
+            ? requestedIndex - 1
+            : Math.floor(Math.random() * QUESTIONS.length);
+        const quiz = QUESTIONS[index];
+
+        try {
+            await sock.relayMessage(from, buildQuizPayload(quiz), {});
+        } catch (error) {
+            console.error('[quiz rich response]', error?.message || error);
+            await reply('⚠️ This WhatsApp client could not open the native quiz. Try updating WhatsApp and run .quiz again.');
+        }
+    },
+
+    buildQuizPayload,
+    QUESTIONS,
 };
