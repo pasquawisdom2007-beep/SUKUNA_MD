@@ -112,7 +112,7 @@ ownerNumber: '2347085635373',
 pairNumber:  '2347085635373',
 ```
 
-Use your own number. Enter it with the country code, without a leading `+`, spaces, brackets, or dashes. The repository’s default pairing code is `PASQUAMD`; leave it unchanged unless you have a specific reason to configure another supported code.
+Use your own number. Enter it with the country code, without a leading `+`, spaces, brackets, or dashes. SUKUNA MD uses WhatsApp’s normal random `XXXX-XXXX` pairing code; no custom pairing code is required.
 
 Click **Save Content** after editing the file.
 
@@ -121,7 +121,7 @@ Click **Save Content** after editing the file.
 Open the **Console** tab and click **Start**. On the first start, wait while the panel installs the dependencies and launches the application. The relevant commands are:
 
 ```bash
-npm install
+npm install --omit=dev --no-audit --no-fund
 node index.js
 ```
 
@@ -139,7 +139,7 @@ Keep the console open until the bot displays its startup information and pairing
 |---|---|
 | `First run: installing dependencies...` with active output | Wait for `npm install` to finish; do not restart repeatedly. |
 | `Type a command` appears after installation | Enter `npm start` and press Enter. |
-| `npm install` fails or stays silent for several minutes | Stop the process, run `npm install --omit=dev --no-audit --no-fund`, then run `npm start`. |
+| `npm install` reports `ENOSPC` | Remove the failed `node_modules` directory/cache if present, then run `npm install --omit=dev --no-audit --no-fund`; the repository skips Puppeteer’s optional Chromium download to protect small panel disks. |
 | Bot starts but pairing does not appear | Set `PAIR_NUMBER` and `OWNER_NUMBER` in the panel environment, or use an interactive console for the pairing prompt. |
 
 The repository now declares the same production-only install command in `render.yaml`, while the root `Procfile` and `npm start` script provide the launch command for panels that support Procfile detection.

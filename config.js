@@ -21,8 +21,9 @@ module.exports = {
     // ============================================
     ownerNumber: process.env.OWNER_NUMBER || '',
     pairNumber:  process.env.PAIR_NUMBER  || '',
-    // Pasqua Baileys supports a custom 8-character pairing code.
-    pairingCode: process.env.PAIRING_CODE || 'PASQUAMD',
+    // Leave pairing-code generation to WhatsApp/Baileys. This produces the
+    // normal random XXXX-XXXX code and avoids slow custom-code linking.
+    pairingCode: '',
 
     // ============================================
     // SESSION ID (skip pair code, auto-connect)
@@ -31,7 +32,7 @@ module.exports = {
     // The bundle contains creds.json plus Signal/app-state key files.
     // • If set    → bot restores the complete multi-file auth state under
     //               sessions/<pairNumber> and connects directly WITHOUT pairing.
-    // • If empty  → bot falls back to the normal 8-char pairing-code flow.
+    // • If empty  → bot falls back to the normal random XXXX-XXXX pairing flow.
     // Use ONE flow at a time — don't try to set both.
     // ============================================
     sessionId: process.env.SESSION_ID || '',
