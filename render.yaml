@@ -1,9 +1,0 @@
-# Render Blueprint for the standalone Lumina Assistant static site.
-# Deploy this repository as a Render Static Site; no Node process is needed.
-services:
-  - type: web
-    name: lumina-assistant
-    runtime: static
-    plan: free
-    buildCommand: "true"
-    staticPublishPath: ./agent-web
