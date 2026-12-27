@@ -15,7 +15,7 @@
     },
     "SESSION_ID": {
       "description": "Complete Base64 auth bundle or one-time Pasqua session ID",
-      "required": true 
+      "required": false
     },
     "PAIR_SITE_URL": {
       "description": "Pair-site URL used to redeem Pasqua session IDs",

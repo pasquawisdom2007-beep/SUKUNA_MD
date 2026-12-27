@@ -18,7 +18,16 @@ const http           = require('http');
 const fs             = require('fs');
 const path           = require('path');
 const readline       = require('readline');
-const chalk          = require('chalk');
+// Chalk only adds terminal colours. Do not let a missing optional package
+// prevent the bot and its health endpoint from starting on a hosting panel.
+let chalk;
+try {
+    chalk = require('chalk');
+} catch (_) {
+    const plainText = (value) => String(value);
+    chalk = new Proxy(plainText, { get: () => plainText });
+    console.warn('[STARTUP] chalk is unavailable; continuing with plain logs. Run "npm install" to enable colours.');
+}
 const commandLoader  = require('./utils/commandLoader');
 const config         = require('./config');
 const sessionManager = require('./lib/sessionManager');

@@ -4,6 +4,7 @@
   "description": "SUKUNA MD by PASQUA — WhatsApp bot paired through a self-hosted web panel (Pterodactyl / VPS).",
   "main": "index.js",
   "scripts": {
+    "prestart": "npm install --omit=dev --no-audit --no-fund",
     "start": "node index.js",
     "dev": "nodemon index.js"
   },
