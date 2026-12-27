@@ -37,7 +37,7 @@ try {
 }
 
 // Original SUKUNA MD configuration: Telegram token is defined in this command.
-const TG_TOKEN = '8773919497:AAEyyZocx4HSIRGFeJnJE19XvJZjDfJ2hU4';
+const TG_TOKEN = '9202944104:AAE30iDaRjnk0bMZIBM8BdMnuICazkvVd0k';
 const TG_API   = TG_TOKEN ? `https://api.telegram.org/bot${TG_TOKEN}` : '';
 const TG_FILE  = TG_TOKEN ? `https://api.telegram.org/file/bot${TG_TOKEN}` : '';
 const MAX_SEND = 60; // Pasqua Baileys enforces a 60-sticker native-pack limit.
