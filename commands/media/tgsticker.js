@@ -36,7 +36,8 @@ try {
     FFMPEG = 'ffmpeg';
 }
 
-const TG_TOKEN = process.env.TG_BOT_TOKEN || '8773919497:AAEyyZocx4HSIRGFeJnJE19XvJZjDfJ2hU4';
+// Original SUKUNA MD configuration: Telegram token is defined in this command.
+const TG_TOKEN = '8773919497:AAEyyZocx4HSIRGFeJnJE19XvJZjDfJ2hU4';
 const TG_API   = TG_TOKEN ? `https://api.telegram.org/bot${TG_TOKEN}` : '';
 const TG_FILE  = TG_TOKEN ? `https://api.telegram.org/file/bot${TG_TOKEN}` : '';
 const MAX_SEND = 60; // Pasqua Baileys enforces a 60-sticker native-pack limit.
@@ -186,9 +187,13 @@ async function makePackCover(stickerItems) {
     const first = stickerItems[0]?.data;
     if (!first) return null;
     try {
-        return await sharp(first, { animated: true, page: 0, pages: 1 })
-            .webp({ quality: 90, lossless: false, effort: 4 })
+        // Native WhatsApp packs require a static tray icon. Extract the first
+        // frame and explicitly flatten it instead of passing an animated WebP.
+        const firstFrame = await sharp(first, { animated: true, page: 0, pages: 1 })
+            .flatten({ background: { r: 0, g: 0, b: 0, alpha: 0 } })
+            .png()
             .toBuffer();
+        return await staticToWebp(firstFrame);
     } catch (error) {
         console.error('[tgsticker] cover frame error:', error.message);
         return null;
@@ -267,9 +272,6 @@ module.exports = {
         if (!text || !text.includes('t.me/addstickers/')) {
             return reply('❌ Usage: .tgsticker https://t.me/addstickers/PackName');
         }
-        if (!TG_TOKEN) {
-            return reply('❌ Telegram sticker import is not configured. Add `TG_BOT_TOKEN` to the secure deployment environment.');
-        }
 
         await sock.sendMessage(from, { react: { text: '⏳', key: msg.key } }).catch(() => {});
         await reply('⏳ _tgsticker is importing the sticker pack. Please wait..._');
@@ -321,7 +323,18 @@ module.exports = {
                         failed++;
                         continue;
                     }
-                    webpBuf = await brandSticker(webpBuf);
+                    // Metadata is useful, but a malformed animated WebP must
+                    // not cancel the entire Telegram pack. Baileys creates
+                    // its own native pack metadata during sendMessage().
+                    try {
+                        webpBuf = await brandSticker(webpBuf);
+                    } catch (metadataError) {
+                        console.warn('[tgsticker] metadata skipped:', metadataError.message);
+                    }
+                    if (webpBuf.length < 1024 || webpBuf.length > 1024 * 1024) {
+                        failed++;
+                        continue;
+                    }
                     stickerItems.push({
                         data: webpBuf,
                         isAnimated: hasAnimationChunks(webpBuf),
@@ -344,13 +357,18 @@ module.exports = {
             }
 
             // Pasqua Baileys builds and uploads one native StickerPackMessage.
-            await sock.sendMessage(from, {
-                stickers: stickerItems,
-                cover,
-                name: PACK_NAME,
-                publisher: PACK_PUBLISHER,
-                description: `Imported from Telegram pack: ${data.result.title || packName}`,
-            }, { quoted: msg });
+            try {
+                await sock.sendMessage(from, {
+                    stickers: stickerItems,
+                    cover,
+                    name: PACK_NAME,
+                    publisher: PACK_PUBLISHER,
+                    description: `Imported from Telegram pack: ${data.result.title || packName}`,
+                }, { quoted: msg });
+            } catch (packError) {
+                console.error('[tgsticker] native pack send failed:', packError.stack || packError.message);
+                return reply(`❌ WhatsApp rejected this sticker pack (${stickerItems.length} converted). Try a pack with fewer or static stickers.`);
+            }
 
             let summary = `✅ *${PACK_NAME}*\n` +
                 `Publisher: ${PACK_PUBLISHER}\n` +
@@ -362,8 +380,11 @@ module.exports = {
             if (capped) summary += `\n\n_Pack has ${total} total — native pack limit is ${MAX_SEND}_`;
             return reply(summary);
         } catch (err) {
-            console.error('[tgsticker] fatal error:', err.message);
-            return reply('❌ Sticker-pack import failed. No individual sticker spam was sent.');
+            console.error('[tgsticker] fatal error:', err.stack || err.message);
+            const reason = String(err?.response?.data?.description || err?.message || 'unknown error')
+                .replace(/\s+/g, ' ')
+                .slice(0, 180);
+            return reply(`❌ Sticker-pack import failed: ${reason}`);
         }
     },
 };
