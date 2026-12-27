@@ -56,6 +56,11 @@ function getGroupStatusParticipant(message) {
     let participant = '';
     walkObjects(getRoot(message), value => {
         if (participant) return;
+        const attributedAuthor = value.groupStatus?.authorJid;
+        if (typeof attributedAuthor === 'string' && attributedAuthor.includes('@')) {
+            participant = attributedAuthor;
+            return;
+        }
         for (const key of ['participant', 'author', 'senderJid', 'sender']) {
             const candidate = value[key];
             if (typeof candidate === 'string' && candidate.includes('@')) {

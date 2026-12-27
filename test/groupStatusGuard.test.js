@@ -44,4 +44,24 @@ test('builds a revoke key for the target group and actual status poster', () => 
     });
 });
 
+test('resolves an author from Baileys status attribution metadata', () => {
+    const msg = {
+        message: {
+            groupStatusMessageV2: {
+                message: {
+                    extendedTextMessage: {
+                        contextInfo: {
+                            statusAttributions: [{
+                                type: 6,
+                                groupStatus: { authorJid: '2348111111111@s.whatsapp.net' },
+                            }],
+                        },
+                    },
+                },
+            },
+        },
+    };
+    assert.equal(guard.getGroupStatusParticipant(msg), '2348111111111@s.whatsapp.net');
+});
+
 console.log('group-status guard regression passed');
