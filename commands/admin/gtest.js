@@ -81,7 +81,6 @@ function listenForAnswers(sock) {
             const question = questionId ? pendingQuestions.get(questionId) : null;
             if (!question) continue;
 
-            pendingQuestions.delete(questionId);
             const participant = senderJid(message, sock);
             const number = participant.split('@')[0];
             const answer = String(response.text || response.selectedOption || '').trim();
@@ -223,7 +222,6 @@ module.exports = {
 
             pendingQuestions.set(messageId, { chat: from, createdAt: Date.now() });
             prunePendingQuestions();
-            return reply('⚉ Question sent to the group. Members can answer using WhatsApp’s response button.');
         } catch (error) {
             console.error('[GTEST] send failed:', error);
             return reply(`⚉ gtest failed: ${error.message}`);
