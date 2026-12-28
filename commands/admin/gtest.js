@@ -14,8 +14,11 @@
  */
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const {
     generateWAMessageContent,
+    generateWAMessageFromContent,
     downloadMediaMessage,
 } = require('@pasqua-dev/baileys');
 
@@ -176,51 +179,64 @@ module.exports = {
         if (!text && !mediaUrl) return reply(USAGE);
 
         try {
-            const media = mediaUrl ? await mediaFromUrl(mediaUrl) : await mediaFromReply(sock, m);
+            let media = mediaUrl ? await mediaFromUrl(mediaUrl) : await mediaFromReply(sock, m);
             const questionText = text || media?.caption || '';
             if (!questionText) return reply(USAGE);
 
-            let inner = {
-                extendedTextMessage: {
-                    text: questionText,
-                    contextInfo: { isQuestion: true },
-                },
-            };
+            // WhatsApp renders the channel-style "View responses" surface on
+            // media-backed question posts. Give text-only questions the same
+            // surface with the bot's default image; explicit URL/reply media
+            // always takes precedence.
+            if (!media) {
+                const defaultImage = path.join(__dirname, '..', '..', 'assets', 'default-menuimage.png');
+                if (!fs.existsSync(defaultImage)) throw new Error('default question image is unavailable');
+                media = {
+                    type: 'image',
+                    buffer: fs.readFileSync(defaultImage),
+                    mimetype: 'image/png',
+                    caption: '',
+                };
+            }
+
+            let inner;
             let uploadHandle;
 
-            if (media) {
-                inner = await generateWAMessageContent(
-                    {
-                        [media.type]: media.buffer,
-                        caption: questionText,
-                        mimetype: media.mimetype,
+            inner = await generateWAMessageContent(
+                {
+                    [media.type]: media.buffer,
+                    caption: questionText,
+                    mimetype: media.mimetype,
+                },
+                {
+                    jid: from,
+                    logger: sock.logger,
+                    upload: async (file, options) => {
+                        const result = await sock.waUploadToServer(file, options);
+                        uploadHandle = result?.handle
+                            ?? result?.media_id
+                            ?? result?.mediaId
+                            ?? result?.fbid;
+                        return result;
                     },
-                    {
-                        jid: from,
-                        logger: sock.logger,
-                        upload: async (file, options) => {
-                            const result = await sock.waUploadToServer(file, options);
-                            uploadHandle = result?.handle
-                                ?? result?.media_id
-                                ?? result?.mediaId
-                                ?? result?.fbid;
-                            return result;
-                        },
-                    },
-                );
+                },
+            );
 
-                const mediaMessage = inner[`${media.type}Message`];
-                if (mediaMessage) mediaMessage.contextInfo = { isQuestion: true };
-            }
+            const mediaMessage = inner[`${media.type}Message`];
+            if (mediaMessage) mediaMessage.contextInfo = { isQuestion: true };
 
             listenForAnswers(sock);
             const messageId = `3EB0${crypto.randomBytes(9).toString('hex').toUpperCase()}`;
-            await sock.relayMessage(from, { questionMessage: { message: inner } }, {
-                messageId,
+            const wrapped = generateWAMessageFromContent(
+                from,
+                { questionMessage: { message: inner } },
+                { userJid: sock.user?.id, messageId },
+            );
+            await sock.relayMessage(from, wrapped.message, {
+                messageId: wrapped.key.id,
                 additionalAttributes: uploadHandle ? { media_id: uploadHandle } : {},
             });
 
-            pendingQuestions.set(messageId, { chat: from, createdAt: Date.now() });
+            pendingQuestions.set(wrapped.key.id, { chat: from, createdAt: Date.now() });
             prunePendingQuestions();
         } catch (error) {
             console.error('[GTEST] send failed:', error);
