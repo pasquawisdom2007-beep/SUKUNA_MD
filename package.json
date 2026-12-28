@@ -9,12 +9,21 @@
     "dev": "nodemon index.js"
   },
   "keywords": [
+    "sukuna-md",
+    "sukuna",
     "whatsapp",
     "bot",
+    "whatsapp-bot",
+    "whatsapp-md",
+    "whatsapp-automation",
     "baileys",
+    "nodejs",
     "panel",
     "pairing",
-    "multi-session"
+    "multi-session",
+    "multi-device",
+    "group-management",
+    "whatsapp-group-bot"
   ],
   "author": "PASQUA",
   "license": "MIT",

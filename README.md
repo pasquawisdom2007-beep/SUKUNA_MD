@@ -1,5 +1,26 @@
+<h1 align="center">SUKUNA MD — WhatsApp Multi-Device Automation Bot</h1>
+
 <p align="center">
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=700&size=34&duration=3000&pause=800&color=DC2626&center=true&vCenter=true&width=760&lines=SUKUNA+MD+%7C+SUKUNA+LIFE%3B+PASQUA+TECH+%7C+WHATSAPP+MD+BOT%3B+FAST+%C2%B7+STABLE+%C2%B7+SECURE%3B+UNLEASH+THE+TRUE+POWER" alt="Sukuna MD Sukuna Life typing animation" />
+  <strong>A powerful WhatsApp bot for group management, moderation, utility commands, entertainment, media tools, AI features, and Baileys multi-device automation.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/pasquawisdom2007-beep/SUKUNA_MD">GitHub Repository</a> ·
+  <a href="https://pair-site-wmte.onrender.com">Pair Your WhatsApp Device</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#features">Features</a>
+</p>
+
+<p align="center">
+  <img src="./assets/branding/sukuna-md-user-art.jpg" width="420" alt="SUKUNA MD WhatsApp bot artwork">
+</p>
+
+<p align="center">
+  <sub>Keywords: SUKUNA MD, Sukuna WhatsApp bot, WhatsApp MD bot, WhatsApp automation, Baileys bot, multi-device WhatsApp bot, Node.js WhatsApp bot, group management bot.</sub>
+</p>
+
+<p align="center">
+  <img src="https://readme-typing-svg.demolab.com/?font=Fira+Code&weight=700&size=34&duration=3000&pause=800&color=DC2626&center=true&vCenter=true&width=760&lines=SUKUNA+MD+%7C+SUKUNA+LIFE%3B+PASQUA+TECH+%7C+WHATSAPP+MD+BOT%3B+FAST+%C2%B7+STABLE+%C2%B7+SECURE%3B+UNLEASH+THE+TRUE+POWER" alt="Sukuna MD Sukuna Life typing animation" />
 </p>
 
 <p align="center">
@@ -41,7 +62,7 @@
 
 The visual identity in this README uses a red typing animation, glowing crimson dividers, and Sukuna Life artwork. The presentation is kept lightweight and repository-friendly while matching the black-and-crimson PASQUA TECH style.
 
-## Highlights
+## Features
 
 | Area | Included direction |
 |---|---|
@@ -51,6 +72,19 @@ The visual identity in this README uses a red typing animation, glowing crimson 
 | Media | Stickers, downloads, image/video tools, previews, and other media commands |
 | Protection | Independent AntiBot handling and separate Guard functionality |
 | Deployment | Pterodactyl, VPS, and other Node.js-capable hosting environments |
+
+## Installation
+
+SUKUNA MD runs on Node.js 20 or newer and supports Pterodactyl panels, VPS deployments, Render, Heroku-compatible hosts, and other Node.js hosting environments.
+
+```bash
+git clone https://github.com/pasquawisdom2007-beep/SUKUNA_MD.git
+cd SUKUNA_MD
+npm install --omit=dev
+npm start
+```
+
+For pairing and panel-specific deployment instructions, continue to the [How pairing works](#how-pairing-works) section below.
 
 ## How pairing works
 
