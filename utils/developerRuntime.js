@@ -1,10 +1,19 @@
 'use strict';
 
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+const { builtinModules } = require('module');
 const sessions = new Map();
-const BLOCKED = /\b(?:process|require|module|exports|__dirname|__filename|child_process|spawn|exec|fork|rmSync|unlinkSync)\b/;
+const BLOCKED = /\b(?:process|module|exports|__dirname|__filename|child_process|spawn|exec|fork|rmSync|unlinkSync)\b/;
 const MAX_SOURCE = 12_000;
 const TIMEOUT_MS = 15_000;
+
+function developerRequire(request) {
+    const name = String(request || '').trim();
+    if (!name || name.startsWith('node:') || builtinModules.includes(name) || name.startsWith('.') || name.startsWith('/') || name.includes('..')) {
+        throw new Error('Only installed package imports are available in developer execution.');
+    }
+    return require(name);
+}
 
 function sessionKey(phoneNumber, sender) {
     return `${String(phoneNumber || 'session')}:${String(sender || 'developer')}`;
@@ -68,6 +77,7 @@ async function runDeveloperCode({ code, mode = 'eval', sock, msg, m, from, sende
         sender,
         reply,
         database,
+        require: developerRequire,
         console,
         sendRichHtmlMessage,
         sendMiniApp,
