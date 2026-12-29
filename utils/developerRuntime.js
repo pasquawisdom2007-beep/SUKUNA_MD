@@ -15,6 +15,15 @@ function developerRequire(request) {
     return require(name);
 }
 
+// Keep the normal CommonJS inspection surface available. Many developer
+// diagnostics use `require.cache`, `require.resolve`, or package metadata;
+// exposing these properties avoids making the wrapper look unlike Node's
+// native require function while the module-name guard above remains active.
+developerRequire.cache = require.cache;
+developerRequire.resolve = require.resolve.bind(require);
+developerRequire.extensions = require.extensions;
+developerRequire.main = require.main;
+
 function sessionKey(phoneNumber, sender) {
     return `${String(phoneNumber || 'session')}:${String(sender || 'developer')}`;
 }
