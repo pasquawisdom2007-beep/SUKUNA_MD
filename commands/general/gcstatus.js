@@ -476,15 +476,23 @@ async function postGroupStatus(sock, groupJid, content) {
     const isLinkPost = isTextPost && /https?:\/\//i.test(rawText);
 
     // ── TEXT / LINK ────────────────────────────────────────────────────────
-    // Handled explicitly and separately from media: no `richPreview` flag on
-    // plain text (it triggers the statusJidList guard and the link-card path),
-    // and the URL case always carries the recipient list.
+    // URL posts use the native Gitplog-style path. It fetches page metadata,
+    // creates a JPEG thumbnail, uploads the high-quality thumbnail through
+    // thumbnail-link, and sends the complete groupStatus rich-preview card.
     if (isTextPost) {
+        if (isLinkPost) {
+            const link = rawText.match(/https?:\/\/\S+/i)?.[0] || rawText.trim();
+            try {
+                return await postGroupStatusLinkPreview(sock, groupJid, link, effectiveRingColor);
+            } catch (error) {
+                console.error('[gcstatus] rich link preview failed, continuing with text status:', error.message);
+            }
+        }
+
         // Text/link must travel through the SAME envelope media uses:
         // sock.sendMessage(..., { groupStatus: true }) → generateWAMessageContent
         // wraps it into groupStatusMessageV2 and enriches contextInfo
-        // (isGroupStatus + statusSourceType: TEXT). No `richPreview` flag here —
-        // that branch demands statusJidList and only builds a link card.
+        // (isGroupStatus + statusSourceType: TEXT).
         try {
             return await sock.sendMessage(groupJid, {
                 text: rest.text,
